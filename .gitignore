@@ -1,0 +1,8 @@
+/.checks/
+/web/node_modules/
+/web/dist/
+/web/coverage/
+/web/test-results/
+/web/playwright-report/
+/internal/routes/dist/*
+!/internal/routes/dist/.gitkeep

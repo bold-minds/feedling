@@ -1,0 +1,124 @@
+# The standard Go lint, run by `task lint` with golangci-lint v2 (the version is pinned in scripts/checks.sh).
+# Each limit below is a rule of write-code's references/code.md that a linter can check; the rest of that file is
+# what no tool checks.
+version: "2"
+
+run:
+  relative-path-mode: wd
+  # Attach and flow test files carry these tags; lint them too.
+  build-tags:
+    - attach
+    - flow
+
+linters:
+  default: none
+  enable:
+    - bodyclose # a response body is closed
+    - containedctx # a context is passed, never kept in a struct
+    - contextcheck # a function passes on the context it was given
+    - cyclop # a function's complexity at most 15
+    - depguard # only the libraries the tech design names
+    - errcheck
+    - errorlint # wrapped errors compared with errors.Is and errors.As, never ==
+    - funlen # a function at most 50 lines
+    - gochecknoinits # no init()
+    - godox
+    - gosec
+    - govet
+    - ineffassign
+    - lll # a line at most 120 characters
+    - nakedret # every return names what it returns
+    - noctx # an outside call carries a context, so it can time out
+    - nolintlint # a nolint names its linter and says why
+    - revive
+    - staticcheck
+    - tagliatelle # a JSON field's tag is snake_case
+    - thelper # a test helper calls t.Helper()
+    - unused
+    - usetesting # t.TempDir(), t.Setenv() and t.Context() in tests
+    - wrapcheck # an error from another package is wrapped with what was being done
+  settings:
+    cyclop:
+      max-complexity: 15
+    depguard:
+      rules:
+        main:
+          files:
+            - $all
+          allow:
+            - $gostd
+            # PER-REPO: this module's own path, then each library the code imports (as the design's Libraries
+            # names them). The standard's install.sh writes the module path on the line below.
+            - feedling
+    errcheck:
+      check-type-assertions: true
+    funlen:
+      lines: 50
+      statements: -1
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+      settings:
+        shadow:
+          strict: true
+    lll:
+      line-length: 120
+    nakedret:
+      max-func-lines: 0
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: argument-limit # at most 4 parameters
+          arguments: [4]
+        - name: file-length-limit # a file at most 400 lines
+          arguments:
+            - max: 400
+              skipComments: true
+              skipBlankLines: true
+        - name: context-as-argument
+        - name: error-strings
+        - name: receiver-naming
+        - name: var-naming
+    tagliatelle:
+      case:
+        rules:
+          json: snake
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      # A test may ignore an error it does not check, build commands and paths from its own fixtures, run long and
+      # hand back what a call returned as it came.
+      - linters:
+          - bodyclose
+          - errcheck
+          - funlen
+          - gosec
+          - noctx
+          - wrapcheck
+        path: _test\.go
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+
+issues:
+  max-same-issues: 50
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

@@ -1,0 +1,101 @@
+# The standard checks: one task per step, each runnable alone; `task validate` runs them all in order, as CI does.
+# `task fast` is the inner loop while building; `task validate` runs once before a PR.
+# Override a setting on the command line, for example `task validate COVERAGE_MIN=85` or `task part TEST_TIMEOUT=2m`.
+#
+# Where each kind of test goes, so its step finds it:
+#   Go unit tests      no build tag: one package's own code, written beside it, for all code
+#   Go behavior tests  of real components together: files starting `//go:build attach`
+#   Go behavior tests  of the installed app: files starting `//go:build flow`; the flows step installs it with
+#                      `task install` into a folder of its own and puts that folder's bin/ first on the PATH, so a
+#                      flow starts the app the way people do
+#   web unit tests     *.test.ts under WEB_DIR's tests/ or src/
+#   web behavior tests run by the playwright.config.ts in WEB_DIR
+# Coverage counts unit, attach and flow runs together: the flows step builds the Go code with `-cover` and runs
+# the flows with GOCOVERDIR set. An app writes its coverage only when it exits cleanly: a flow stops a server with
+# an interrupt (Ctrl-C), and the app returns from main on one.
+# A behavior test a split task leaves red until its last part is named in FLOWS_PENDING, one test name per line; its
+# step (attach or flows) expects it to fail, and fails once it passes until its line is taken off. Coverage below
+# COVERAGE_MIN always fails.
+version: '3'
+
+silent: true
+
+vars:
+  MODE: local # local or ci; CI runs `task validate MODE=ci`
+  COVERAGE_MIN: 80 # percent, for Go and for the web page
+  TEST_TIMEOUT: 10m
+  WEB_DIR: web # the folder holding the web page's package.json
+  COVERAGE_EXCLUDE: /cmd/ # Go file paths left out of the coverage number: wiring with no behaviour
+  FLOWS_PENDING: flows-pending.txt # behavior tests a split task leaves red until its last part
+
+env:
+  MODE: '{{.MODE}}'
+  COVERAGE_MIN: '{{.COVERAGE_MIN}}'
+  TEST_TIMEOUT: '{{.TEST_TIMEOUT}}'
+  WEB_DIR: '{{.WEB_DIR}}'
+  COVERAGE_EXCLUDE: '{{.COVERAGE_EXCLUDE}}'
+  FLOWS_PENDING: '{{.FLOWS_PENDING}}'
+
+tasks:
+  fast:
+    desc: 'The inner loop, in seconds: format, vet, build, unit tests without race or coverage'
+    cmds: [scripts/checks.sh fast]
+
+  env:
+    desc: 'Environment: git, the toolchains and the pinned tools, the web packages installed'
+    cmds: [scripts/checks.sh env]
+
+  lint:
+    desc: 'Lint: formatting (gofmt, prettier), golangci-lint, eslint'
+    cmds: [scripts/checks.sh lint]
+
+  build:
+    desc: 'Build: web types (svelte-check, tsc) and vite build, then go build and go.mod tidy'
+    cmds: [scripts/checks.sh build]
+
+  part:
+    desc: 'Unit tests: go test -race, vitest'
+    cmds: [scripts/checks.sh part]
+
+  attach:
+    desc: 'Behavior tests of real components together: Go test files tagged attach'
+    cmds: [scripts/checks.sh attach]
+
+  flows:
+    desc: 'Behavior tests of the installed app: the build installed with coverage, then Go test files tagged flow and Playwright, run on it'
+    cmds: [scripts/checks.sh flows]
+
+  coverage:
+    desc: 'Coverage: Go unit, attach and flow runs together, and web unit tests, at or above COVERAGE_MIN'
+    cmds: [scripts/checks.sh coverage]
+
+  docs:
+    desc: 'Docs: a README.md at the root'
+    cmds: [scripts/checks.sh docs]
+
+  validate:
+    desc: 'Every step in order, with a summary: what CI runs, and what says a change is ready to ship'
+    cmds: [scripts/checks.sh env lint build part attach flows coverage docs]
+
+  # PER-REPO: build the app and install it as people do, into {{.PREFIX}}/bin, with {{.BUILD_FLAGS}} on each
+  # `go build` (the flows step passes `-cover -covermode=atomic`), for example
+  # `go build {{.BUILD_FLAGS}} -o {{.PREFIX}}/bin/<app> ./cmd/<app>`. A library installs the program its flows call.
+  install:
+    desc: 'Build the app and install it into PREFIX/bin'
+    vars:
+      PREFIX: '{{.PREFIX | default "/usr/local"}}'
+      BUILD_FLAGS: '{{.BUILD_FLAGS | default ""}}'
+    cmds:
+      - '[ -d web/node_modules ] || npm ci --prefix web --no-audit --no-fund'
+      - npm run build --prefix web
+      - go build {{.BUILD_FLAGS}} -o {{.PREFIX}}/bin/feedling ./cmd/feedling
+
+  # PER-REPO: start the installed app, as people do. Take settings as vars with a default, for example
+  # `<app> -addr={{.ADDR}}` with `vars: {ADDR: '{{.ADDR | default ":8080"}}'}` (a plain task var would override
+  # the one given on the command line).
+  start:
+    desc: 'Start the installed app'
+    vars:
+      ADDR: '{{.ADDR | default "127.0.0.1:8080"}}'
+    cmds:
+      - feedling -addr {{.ADDR}}
