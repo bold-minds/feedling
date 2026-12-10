@@ -1,0 +1,70 @@
+# `task setup` once, `task run` to start the app, `task validate` before a pull request (CI runs it too).
+# Each step of validate runs alone: task lint, build, unit, behavior, e2e, coverage.
+# Override a setting on the command line, for example `task validate COVERAGE_MIN=85`.
+#
+# Where tests go:
+#   unit      Go: `_test.go` beside the code. Site: `<name>.test.ts` beside the file in src/ (a page's in
+#             tests/pages/, since Astro makes a route of every file in src/pages/), run by Vitest.
+#   behavior  Gherkin: each scenario's Given/When/Then as its story words it. Go: `.feature` files run by godog
+#             from a test file starting `//go:build behavior`. Site: WEB_DIR/features/*.feature, their steps in
+#             WEB_DIR/features/steps/, run by playwright-bdd.
+#   e2e       Go: test files starting `//go:build e2e`. Site: WEB_DIR/e2e/*.spec.ts, run by Playwright.
+# The site's behavior and e2e tests run on the program and the site that playwright.config.ts's webServer starts.
+version: '3'
+
+silent: true
+
+vars:
+  COVERAGE_MIN: 80 # percent, for Go and for the site
+  TEST_TIMEOUT: 10m
+  WEB_DIR: web # the site's folder, holding its package.json
+  COVERAGE_EXCLUDE: /cmd/ # Go paths left out of the coverage number: wiring with no behaviour
+  GOLANGCI_LINT_VERSION: v2.11.4
+
+env:
+  COVERAGE_MIN: '{{.COVERAGE_MIN}}'
+  TEST_TIMEOUT: '{{.TEST_TIMEOUT}}'
+  WEB_DIR: '{{.WEB_DIR}}'
+  COVERAGE_EXCLUDE: '{{.COVERAGE_EXCLUDE}}'
+
+tasks:
+  setup:
+    desc: 'Install what the app and its checks need: the Go modules and golangci-lint, the site packages and a browser'
+    cmds:
+      - if [ -f go.mod ]; then go mod download && go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}; fi
+      - if [ -f {{.WEB_DIR}}/package.json ]; then cd {{.WEB_DIR}} && npm ci --no-audit --no-fund && npx playwright install chromium; fi
+
+  # Start the app as the tech design's `## How it runs` says; a program and a site start together, for example
+  # `go run ./cmd/<app> & (cd {{.WEB_DIR}} && npx astro dev) & wait`.
+  run:
+    desc: 'Start the app'
+    cmds:
+      - 'go run ./cmd/feedling & (cd {{.WEB_DIR}} && npx astro build && HOST=127.0.0.1 PORT=4321 node dist/server/entry.mjs) & wait'
+
+  validate:
+    desc: 'Every check in order, with a summary'
+    cmds: [scripts/checks.sh lint build unit behavior e2e coverage]
+
+  lint:
+    desc: 'Format and lint: gofmt, golangci-lint, prettier, eslint; a README.md'
+    cmds: [scripts/checks.sh lint]
+
+  build:
+    desc: 'Build: go build, go.mod tidy, astro check, astro build'
+    cmds: [scripts/checks.sh build]
+
+  unit:
+    desc: 'Unit tests: go test -race, vitest'
+    cmds: [scripts/checks.sh unit]
+
+  behavior:
+    desc: "Behavior tests: each story scenario's Gherkin, run by godog and playwright-bdd"
+    cmds: [scripts/checks.sh behavior]
+
+  e2e:
+    desc: 'E2E tests: journeys through the running app'
+    cmds: [scripts/checks.sh e2e]
+
+  coverage:
+    desc: 'Coverage of the unit tests, at or above COVERAGE_MIN'
+    cmds: [scripts/checks.sh coverage]

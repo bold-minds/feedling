@@ -1,0 +1,3 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the layout titles the page and shows Feedling on the logo line above the page 1`] = `"<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Feedling: All items</title></head><body class="bg-paper text-ink"><header class="px-5 pt-3 text-center text-xl font-bold text-brand">Feedling</header><main><h1>All items</h1></main></body></html>"`;
