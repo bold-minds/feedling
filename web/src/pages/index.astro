@@ -1,5 +1,8 @@
 ---
+import AllItems from "../components/AllItems.svelte";
 import Base from "../layouts/Base.astro";
 ---
 
-<Base title="Welcome" />
+<Base title="All items">
+  <AllItems client:load />
+</Base>

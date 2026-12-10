@@ -31,6 +31,7 @@ linters:
     - revive
     - staticcheck
     - tagliatelle # a JSON field's tag is snake_case
+    - testifylint # testify's assert and require used the way testify says
     - thelper # a test helper calls t.Helper()
     - unused
     - usetesting # t.TempDir(), t.Setenv() and t.Context() in tests
@@ -84,6 +85,7 @@ linters:
               skipBlankLines: true
         - name: context-as-argument
         - name: error-strings
+        - name: exported # no stutter in a prefixed name: subscriptions.SubscriptionsStore (an exact repeat is go.md's R13)
         - name: receiver-naming
         - name: var-naming
     tagliatelle:

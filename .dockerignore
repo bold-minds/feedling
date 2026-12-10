@@ -1,0 +1,4 @@
+.git
+.checks
+web
+**/node_modules

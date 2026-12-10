@@ -7,8 +7,13 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestRunAnswersAtItsAddressUntilItsContextIsDone(t *testing.T) {
@@ -16,42 +21,31 @@ func TestRunAnswersAtItsAddressUntilItsContextIsDone(t *testing.T) {
 	logs, logw := io.Pipe()
 	code := make(chan int, 1)
 	go func() { code <- run(ctx, []string{"-addr", "127.0.0.1:0"}, logw) }()
-
 	line, err := bufio.NewReader(logs).ReadString('\n')
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	go io.Copy(io.Discard, logs)
 	addr := regexp.MustCompile(`addr=(\S+)`).FindStringSubmatch(line)
-	if addr == nil {
-		t.Fatalf("the first log line names no address: %q", line)
-	}
+	require.NotNil(t, addr, "the first log line names no address: %q", line)
 	res, err := http.Get("http://" + addr[1] + "/")
-	if err != nil {
-		t.Fatalf("the program didn't answer at %s: %v", addr[1], err)
-	}
+	require.NoError(t, err)
 	res.Body.Close()
-
 	cancel()
-	if got := <-code; got != 0 {
-		t.Fatalf("run returned %d, want 0 once its context is done", got)
-	}
+	assert.Equal(t, 0, <-code)
 }
 
 func TestRunFailsWhenItsAddressIsTaken(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer ln.Close()
-
-	if got := run(t.Context(), []string{"-addr", ln.Addr().String()}, io.Discard); got != 1 {
-		t.Fatalf("run returned %d, want 1", got)
-	}
+	assert.Equal(t, 1, run(t.Context(), []string{"-addr", ln.Addr().String()}, io.Discard))
 }
 
 func TestRunRefusesAFlagItDoesNotKnow(t *testing.T) {
-	if got := run(t.Context(), []string{"-nope"}, io.Discard); got != 2 {
-		t.Fatalf("run returned %d, want 2", got)
-	}
+	assert.Equal(t, 2, run(t.Context(), []string{"-nope"}, io.Discard))
+}
+
+func TestRunFailsWhenItsDataFolderHoldsFeedsItCannotRead(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "feeds.json"), []byte("{not json"), 0o600))
+	assert.Equal(t, 1, run(t.Context(), []string{"-addr", "127.0.0.1:0", "-data", dir}, io.Discard))
 }
