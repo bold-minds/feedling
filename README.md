@@ -21,8 +21,9 @@ performance & front-end 44, Homelab & self-hosting 26, Personal finance 43, Moto
 mental health 34, Fitness 26 and Retro gaming & VR 32. The 418 feeds are in `internal/subscriptions/topics.json`.
 Tap a topic and it opens at its own address, `/browse/<topic>` (for example `/browse/go-programming`), listing its
 feeds, each with its name, its one line, which wraps instead of being cut off, and a Subscribe button; a feed you
-already follow shows "Subscribed" in place of Subscribe. Subscribe doesn't do anything yet. An address the site doesn't
-know shows the All items screen.
+already follow shows "Subscribed" in place of Subscribe. Subscribe doesn't do anything yet, though the program can
+now read a feed: given a feed's web address it fetches it and reads its RSS or Atom into items, each with a title, a
+summary cleaned of anything unsafe, a link and a time. An address the site doesn't know shows the All items screen.
 
 - Milestone 1, Follow feeds and read them: in progress
   ([milestone](https://github.com/bold-minds/feedling/milestone/1)). Its stories: subscribe to a feed, read all
@@ -72,7 +73,11 @@ save never leaves half a file.
 At this commit the program reads `feeds.json` from its data folder when it starts (`-data`, the folder it runs in by
 default; none the first time) and answers two calls, `GET /api/feeds`, with your feeds and the unread total, and `GET /api/topics`, with the twelve
 topics that come with the app, their feeds and whether you have each, to the site's address only (`-site`, http://127.0.0.1:4321 by default). The rest of the calls, reading feeds and the other
-data files come with the rest of Milestone 1.
+data files come with the rest of Milestone 1. Reading a feed is `internal/feedreader`, which the calls don't use yet:
+it reads RSS and Atom with [gofeed](https://github.com/mmcdole/gofeed), cleans each summary with
+[bluemonday](https://github.com/microcosm-cc/bluemonday), gives up on a site after 15 seconds, and fails with
+`feedreader.ErrUnreachable` when the site doesn't answer or sends no feed. It can be pointed at a local copy of the
+feed sites instead of the web (the tests do).
 
 ## Development
 
@@ -100,7 +105,11 @@ Each step of `task validate` also runs on its own.
 
 Unit tests need no program. The behavior and end-to-end tests run against the real programs, which Docker Compose
 starts from `compose.yaml` (each built from its own Dockerfile, the site on 4321 and the Feedling program on 4398,
-its data on a tmpfs); `task behavior` and `task e2e` bring them up and down. Each scenario begins with the Feedling
+its data on a tmpfs, and a local copy of the feed sites on 4399); `task behavior` and `task e2e` bring them up and
+down. The local copy of the feed sites (`internal/behavior/test-feed-sites`, which only the tests use) serves the files
+under its `sites` folder by host and path, so a feed at `https://go.dev/blog/feed.atom` is
+`internal/behavior/test-feed-sites/sites/go.dev/blog/feed.atom`; a file with a sibling of the same name plus `.answer`, holding `slow`, `none`
+or `cut`, answers slowly, not at all, or cut off halfway. Each scenario begins with the Feedling
 program restarted on empty data. A scenario that needs feeds already followed puts a throwaway `feeds.json` in the
 `/seed` folder of the program's container (a volume `compose.yaml` adds for the tests; the app's image has none) and
 restarts the program, which starts with a copy of it in its data folder (`web/features/program.ts`); the seed is

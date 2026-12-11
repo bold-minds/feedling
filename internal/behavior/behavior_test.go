@@ -21,6 +21,7 @@ func TestFeatures(t *testing.T) {
 			sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
 				return ctx, restart(ctx)
 			})
+			feedReaderSteps(sc)
 		},
 		Options: &godog.Options{Format: "pretty", Paths: []string{"."}, TestingT: t, Strict: true},
 	}
