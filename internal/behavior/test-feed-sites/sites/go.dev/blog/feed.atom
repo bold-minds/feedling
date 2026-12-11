@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>The Go Blog</title>
+  <id>tag:go.dev,2013:blog</id>
+  <updated>2026-11-10T09:00:00Z</updated>
+  <link rel="self" href="https://go.dev/blog/feed.atom"/>
+  <entry>
+    <title>What's new in the latest Go release</title>
+    <id>tag:go.dev,2026:blog/latest-release</id>
+    <link rel="alternate" href="https://go.dev/blog/latest-release"/>
+    <published>2026-11-10T09:00:00Z</published>
+    <updated>2026-11-10T09:00:00Z</updated>
+    <summary type="html">&lt;p&gt;A tour of what changed in the language, the tools and the standard library.&lt;/p&gt;</summary>
+  </entry>
+  <entry>
+    <title>Keeping a module's dependencies small</title>
+    <id>tag:go.dev,2026:blog/small-dependencies</id>
+    <link rel="alternate" href="https://go.dev/blog/small-dependencies"/>
+    <published>2026-10-21T16:30:00Z</published>
+    <updated>2026-10-21T16:30:00Z</updated>
+    <summary type="html">&lt;p&gt;Why fewer dependencies make a program easier to read, build and update.&lt;/p&gt;</summary>
+  </entry>
+  <entry>
+    <title>Testing without a clock</title>
+    <id>tag:go.dev,2026:blog/testing-without-a-clock</id>
+    <link rel="alternate" href="https://go.dev/blog/testing-without-a-clock"/>
+    <published>2026-09-30T12:00:00Z</published>
+    <updated>2026-09-30T12:00:00Z</updated>
+    <summary type="html">&lt;p&gt;How to test code that waits, without waiting.&lt;/p&gt;</summary>
+  </entry>
+</feed>
