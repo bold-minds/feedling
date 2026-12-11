@@ -42,4 +42,8 @@ jobs:
         run: npx playwright install-deps chromium
       - run: echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
         if: hashFiles('go.mod') != ''
+      # The behavior and e2e tests run against the programs Docker Compose starts: ubuntu-24.04 has Docker and Compose v2.
+      - name: Docker Compose
+        if: hashFiles('compose.yaml') != ''
+        run: docker compose version
       - run: task validate

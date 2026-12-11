@@ -9,7 +9,9 @@
 #             from a test file starting `//go:build behavior`. Site: WEB_DIR/features/*.feature, their steps in
 #             WEB_DIR/features/steps/, run by playwright-bdd.
 #   e2e       Go: test files starting `//go:build e2e`. Site: WEB_DIR/e2e/*.spec.ts, run by Playwright.
-# The site's behavior and e2e tests run on the program and the site that playwright.config.ts's webServer starts.
+# Behavior and e2e tests run against the app's programs, which Docker Compose starts from compose.yaml (Docker with
+# Compose v2 is needed): `task behavior` and `task e2e` bring them up and down themselves. Each scenario and each
+# e2e test starts from the program restarted on empty data (compose.yaml says how).
 version: '3'
 
 silent: true
@@ -35,7 +37,8 @@ tasks:
       - if [ -f {{.WEB_DIR}}/package.json ]; then cd {{.WEB_DIR}} && npm ci --no-audit --no-fund && npx playwright install chromium; fi
 
   # Start the app as the tech design's `## How it runs` says; a program and a site start together, for example
-  # `go run ./cmd/<app> & (cd {{.WEB_DIR}} && npx astro dev) & wait`.
+  # `go run ./cmd/<app> & (cd {{.WEB_DIR}} && npx astro dev) & wait`. `run` runs the programs directly, for a quick
+  # edit-and-look loop; Compose is for the tests.
   run:
     desc: 'Start the app'
     cmds:
@@ -58,11 +61,11 @@ tasks:
     cmds: [scripts/checks.sh unit]
 
   behavior:
-    desc: "Behavior tests: each story scenario's Gherkin, run by godog and playwright-bdd"
+    desc: "Behavior tests: each story scenario's Gherkin, run by godog and playwright-bdd against the Compose programs"
     cmds: [scripts/checks.sh behavior]
 
   e2e:
-    desc: 'E2E tests: journeys through the running app'
+    desc: 'E2E tests: journeys through the app running under Compose'
     cmds: [scripts/checks.sh e2e]
 
   coverage:

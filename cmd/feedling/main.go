@@ -12,6 +12,8 @@ import (
 	"syscall"
 
 	"github.com/bold-minds/feedling/internal/routes"
+	"github.com/bold-minds/feedling/internal/store"
+	"github.com/bold-minds/feedling/internal/subscriptions"
 )
 
 func main() {
@@ -25,15 +27,21 @@ func run(ctx context.Context, args []string, logs io.Writer) int {
 	flags := flag.NewFlagSet("feedling", flag.ContinueOnError)
 	flags.SetOutput(logs)
 	addr := flags.String("addr", "127.0.0.1:4380", "the address the Feedling program answers at")
+	data := flags.String("data", ".", "the folder holding the data files")
+	site := flags.String("site", "http://127.0.0.1:4321", "the site's address, the only page that may read answers")
 	if flags.Parse(args) != nil {
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", *addr)
+	files, err := store.Open(os.DirFS(*data))
+	var ln net.Listener
+	if err == nil {
+		ln, err = (&net.ListenConfig{}).Listen(ctx, "tcp", *addr)
+	}
 	if err == nil {
 		log.Info("listening", "addr", ln.Addr().String())
-		err = routes.Serve(ctx, ln)
+		err = routes.Serve(ctx, ln, subscriptions.New(files), *site)
 	}
 	if err != nil {
 		log.Error("feedling stopped", "error", err)
