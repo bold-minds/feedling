@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { feeds } from "./api.ts";
+import { feeds, topics } from "./api.ts";
 
 // The program's address comes from the site's settings (astro:env), as the build sets it.
 vi.mock("astro:env/client", () => ({
@@ -12,9 +12,9 @@ test("feeds.list returns your feeds and the unread total the program answers", a
   const answer = {
     feeds: [
       {
-        id: "the-slow-rail",
-        name: "The Slow Rail",
-        topic: "trains-and-travel",
+        id: "the-go-blog",
+        name: "The Go Blog",
+        topic: "go-programming",
         unread_count: 2,
       },
     ],
@@ -41,4 +41,35 @@ test("feeds.list says the program can't be reached when the call doesn't get thr
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError("fetch failed")));
 
   expect(await feeds.list()).toEqual({ ok: false, error: "unreachable" });
+});
+
+test("topics.list returns the topics the program answers", async () => {
+  const answer = {
+    topics: [
+      {
+        id: "go-programming",
+        name: "Go programming",
+        feeds: [
+          {
+            id: "the-go-blog",
+            name: "The Go Blog",
+            about: "Official Go team blog",
+            subscribed: true,
+          },
+        ],
+      },
+    ],
+  };
+  const fetched = vi.fn(() => Promise.resolve(Response.json(answer)));
+  vi.stubGlobal("fetch", fetched);
+
+  expect(await topics.list()).toEqual({ ok: true, value: answer });
+  const [url] = fetched.mock.calls[0] as unknown as [string];
+  expect(url).toBe("http://feedling.test:9000/api/topics");
+});
+
+test("topics.list says the program can't be reached when the call doesn't get through", async () => {
+  vi.stubGlobal("fetch", () => Promise.reject(new TypeError("fetch failed")));
+
+  expect(await topics.list()).toEqual({ ok: false, error: "unreachable" });
 });

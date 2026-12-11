@@ -14,16 +14,22 @@ import (
 
 	"github.com/bold-minds/feedling/internal/routes"
 	"github.com/bold-minds/feedling/internal/store"
+	"github.com/bold-minds/feedling/internal/subscriptions"
 )
 
 const site = "http://127.0.0.1:4321"
 
-// mockFeeds stands in for the feeds you follow.
+// mockFeeds stands in for the feeds you follow and the topics.
 type mockFeeds struct{ mock.Mock }
 
 func (m *mockFeeds) Feeds() []store.Feed {
 	feeds, _ := m.Called().Get(0).([]store.Feed)
 	return feeds
+}
+
+func (m *mockFeeds) Topics() []subscriptions.Topic {
+	topics, _ := m.Called().Get(0).([]subscriptions.Topic)
+	return topics
 }
 
 // call asks the routes for GET /api/feeds, in memory, with the Origin header (none when empty), when you follow feeds,
@@ -32,11 +38,17 @@ func call(t *testing.T, feeds []store.Feed, origin string) (*http.Response, stri
 	t.Helper()
 	followed := &mockFeeds{}
 	followed.On("Feeds").Return(feeds)
-	req := httptest.NewRequest(http.MethodGet, "/api/feeds", nil)
+	return get(t, followed, "/api/feeds", origin)
+}
+
+// get asks the routes for path, in memory, with the Origin header (none when empty); it returns the answer and body.
+func get(t *testing.T, subs *mockFeeds, path, origin string) (*http.Response, string) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
 	if origin != "" {
 		req.Header.Set("Origin", origin)
 	}
-	res, err := routes.New(followed, site).Test(req)
+	res, err := routes.New(subs, site).Test(req)
 	require.NoError(t, err)
 	defer res.Body.Close()
 	body, err := io.ReadAll(res.Body)
@@ -80,4 +92,27 @@ func TestABrowserCallFromAnotherAddressMayNotReadTheAnswer(t *testing.T) {
 	res, _ := call(t, []store.Feed{}, "http://other.example")
 	assert.Equal(t, http.StatusOK, res.StatusCode) // the browser, not the program, keeps the page from reading it
 	assert.Empty(t, res.Header.Get("Access-Control-Allow-Origin"))
+}
+
+func TestTopicsAnswersWithEachTopicAndWhetherYouHaveEachFeed(t *testing.T) {
+	topics := &mockFeeds{}
+	topics.On("Topics").Return([]subscriptions.Topic{{
+		ID: "go-programming", Name: "Go programming", Feeds: []subscriptions.TopicFeed{
+			{ID: "the-go-blog", Name: "The Go Blog", About: "Official Go team blog.", URL: "https://b.example"},
+			{ID: "go-weekly", Name: "Go Weekly", About: "A weekly list of Go links.", URL: "https://s.example",
+				Subscribed: true},
+		},
+	}})
+	res, body := get(t, topics, "/api/topics", site)
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+	assert.JSONEq(t, `{"topics":[{"id":"go-programming","name":"Go programming","feeds":[
+		{"id":"the-go-blog","name":"The Go Blog","about":"Official Go team blog.","subscribed":false},
+		{"id":"go-weekly","name":"Go Weekly","about":"A weekly list of Go links.","subscribed":true}]}]}`, body)
+}
+
+func TestTopicsAnswersWithAnEmptyListWhenThereAreNone(t *testing.T) {
+	topics := &mockFeeds{}
+	topics.On("Topics").Return([]subscriptions.Topic{})
+	_, body := get(t, topics, "/api/topics", site)
+	assert.JSONEq(t, `{"topics":[]}`, body)
 }

@@ -1,10 +1,12 @@
 package subscriptions_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/bold-minds/feedling/internal/store"
 	"github.com/bold-minds/feedling/internal/subscriptions"
@@ -18,10 +20,77 @@ func (m *mockFiles) Feeds() []store.Feed {
 	return feeds
 }
 
+// topicsFor returns the topics when you follow the feeds given.
+func topicsFor(followed ...store.Feed) []subscriptions.Topic {
+	files := &mockFiles{}
+	files.On("Feeds").Return(followed)
+	return subscriptions.New(files).Topics()
+}
+
 func TestFeedsAreWhatTheFilesHeld(t *testing.T) {
 	held := []store.Feed{{ID: "orbit-notes", Name: "Orbit Notes", Topic: "sky-and-space"}}
 	files := &mockFiles{}
 	files.On("Feeds").Return(held)
 	assert.Equal(t, held, subscriptions.New(files).Feeds())
 	files.AssertExpectations(t)
+}
+
+func TestTopicsComeWithTheAppWithTheirFeedCounts(t *testing.T) {
+	counts := map[string]int{}
+	var names []string
+	for _, topic := range topicsFor() {
+		names = append(names, topic.Name)
+		counts[topic.Name] = len(topic.Feeds)
+	}
+	assert.Equal(t, []string{
+		"Go programming", "AI & agents", "Software architecture", "Startups & SaaS",
+		"Web performance & front-end", "Homelab & self-hosting", "Personal finance", "Motorcycles",
+		"Drums & music", "Mind & mental health", "Fitness", "Retro gaming & VR",
+	}, names)
+	assert.Equal(t, map[string]int{
+		"Go programming": 19, "AI & agents": 42, "Software architecture": 50, "Startups & SaaS": 40,
+		"Web performance & front-end": 44, "Homelab & self-hosting": 26, "Personal finance": 43, "Motorcycles": 33,
+		"Drums & music": 29, "Mind & mental health": 34, "Fitness": 26, "Retro gaming & VR": 32,
+	}, counts)
+}
+
+func TestEachTopicFeedHasAnIDNameOneLineAndWebAddress(t *testing.T) {
+	topics := topicsFor()
+	require.Equal(t, "go-programming", topics[0].ID)
+	assert.Equal(t, subscriptions.TopicFeed{
+		ID:    "the-go-blog",
+		Name:  "The Go Blog",
+		About: "Official Go team blog",
+		URL:   "https://go.dev/blog/feed.atom",
+	}, topics[0].Feeds[0])
+	assert.Equal(t, "Go Weekly", topics[0].Feeds[1].Name)
+	assert.Equal(t, "https://golangweekly.com/rss/", topics[0].Feeds[1].URL)
+}
+
+func TestEveryTopicFeedHasANameOneLineAndWebAddress(t *testing.T) {
+	total := 0
+	seen := map[string]bool{}
+	for _, topic := range topicsFor() {
+		for _, feed := range topic.Feeds {
+			total++
+			assert.False(t, seen[feed.ID], "%s is twice in the file, again in %s", feed.ID, topic.Name)
+			seen[feed.ID] = true
+			assert.NotEmpty(t, feed.Name)
+			assert.NotEmpty(t, feed.About)
+			assert.True(t, strings.HasPrefix(feed.URL, "http"), feed.URL)
+		}
+	}
+	assert.Equal(t, 418, total)
+}
+
+func TestATopicFeedYouFollowIsSubscribed(t *testing.T) {
+	var subscribed []string
+	for _, topic := range topicsFor(store.Feed{ID: "the-go-blog", Name: "The Go Blog", Topic: "go-programming"}) {
+		for _, feed := range topic.Feeds {
+			if feed.Subscribed {
+				subscribed = append(subscribed, feed.ID)
+			}
+		}
+	}
+	assert.Equal(t, []string{"the-go-blog"}, subscribed)
 }

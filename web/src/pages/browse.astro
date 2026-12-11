@@ -1,0 +1,9 @@
+---
+// The Browse feeds address: each topic with its number of feeds (story 01-2).
+import BrowseFeeds from "../components/BrowseFeeds.svelte";
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Browse feeds">
+  <BrowseFeeds client:load />
+</Base>

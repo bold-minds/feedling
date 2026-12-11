@@ -15,8 +15,11 @@ you have read stay on your computer, with no account to make.
 ## What it does
 
 At this commit you open Feedling with no feeds yet and it welcomes you: "Welcome to Feedling", "Pick a few feeds to
-start reading." and one Browse feeds button, which does nothing yet. An address the site doesn't know shows the same
-All items screen.
+start reading." and one Browse feeds button. Tap it and Browse feeds shows the twelve topics that come with the app, each
+with its number of feeds: Go programming 19, AI & agents 42, Software architecture 50, Startups & SaaS 40, Web
+performance & front-end 44, Homelab & self-hosting 26, Personal finance 43, Motorcycles 33, Drums & music 29, Mind &
+mental health 34, Fitness 26 and Retro gaming & VR 32. The 418 feeds are in `internal/subscriptions/topics.json`.
+Tapping a topic doesn't open it yet. An address the site doesn't know shows the All items screen.
 
 - Milestone 1, Follow feeds and read them: in progress
   ([milestone](https://github.com/bold-minds/feedling/milestone/1)). Its stories: subscribe to a feed, read all
@@ -46,7 +49,7 @@ task run
 ```
 
 Open http://127.0.0.1:4321 in your browser. The first time, with no feeds, you see Feedling's logo line, All items and
-a welcome card with a Browse feeds button.
+a welcome card with a Browse feeds button, which opens http://127.0.0.1:4321/browse, the topics.
 
 ## How it works
 
@@ -64,8 +67,8 @@ reads each feed from its site when it starts and every 30 minutes after, and kee
 save never leaves half a file.
 
 At this commit the program reads `feeds.json` from its data folder when it starts (`-data`, the folder it runs in by
-default; none the first time) and answers one call, `GET /api/feeds`, with your feeds and the unread total, to the
-site's address only (`-site`, http://127.0.0.1:4321 by default). The rest of the calls, reading feeds and the other
+default; none the first time) and answers two calls, `GET /api/feeds`, with your feeds and the unread total, and `GET /api/topics`, with the six
+topics that come with the app, their feeds and whether you have each, to the site's address only (`-site`, http://127.0.0.1:4321 by default). The rest of the calls, reading feeds and the other
 data files come with the rest of Milestone 1.
 
 ## Development

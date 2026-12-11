@@ -31,3 +31,24 @@ async function get<T>(path: string): Promise<Result<T>> {
 export const feeds = {
   list: () => get<FeedsAnswer>("/api/feeds"),
 };
+
+export interface TopicFeed {
+  id: string;
+  name: string;
+  about: string;
+  subscribed: boolean;
+}
+
+export interface Topic {
+  id: string;
+  name: string;
+  feeds: TopicFeed[];
+}
+
+export interface TopicsAnswer {
+  topics: Topic[];
+}
+
+export const topics = {
+  list: () => get<TopicsAnswer>("/api/topics"),
+};

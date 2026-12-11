@@ -1,6 +1,14 @@
 import { get } from "svelte/store";
 import { afterEach, expect, test, vi } from "vitest";
-import { feeds, loadFailed, loadFeeds, unreadTotal } from "./state.ts";
+import {
+  feeds,
+  loadFailed,
+  loadFeeds,
+  loadTopics,
+  topics,
+  topicsFailed,
+  unreadTotal,
+} from "./state.ts";
 
 const held = [
   { id: "orbit-notes", name: "Orbit Notes", topic: "sky", unread_count: 3 },
@@ -39,4 +47,35 @@ test("loadFeeds keeps the feeds it had and says it failed when it can't load the
 
   expect(get(feeds)).toEqual(held);
   expect(get(loadFailed)).toBe(true);
+});
+
+const fitness = [{ id: "fitness", name: "Fitness", feeds: [] as never[] }];
+
+test("the topics are not known until they are loaded", () => {
+  expect(get(topics)).toBeNull();
+  expect(get(topicsFailed)).toBe(false);
+});
+
+test("loadTopics holds the topics", async () => {
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(Response.json({ topics: fitness })),
+  );
+
+  await loadTopics();
+
+  expect(get(topics)).toEqual(fitness);
+  expect(get(topicsFailed)).toBe(false);
+});
+
+test("loadTopics keeps the topics it had and says it failed when it can't load them", async () => {
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(Response.json({ topics: fitness })),
+  );
+  await loadTopics();
+  vi.stubGlobal("fetch", () => Promise.reject(new TypeError("fetch failed")));
+
+  await loadTopics();
+
+  expect(get(topics)).toEqual(fitness);
+  expect(get(topicsFailed)).toBe(true);
 });
