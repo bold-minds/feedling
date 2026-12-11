@@ -19,6 +19,8 @@ export default defineConfig({
   projects: [
     {
       name: "behavior",
+      // Feedling is a phone-first app, and the stories name no width: its scenarios run at a phone's.
+      use: { viewport: { width: 390, height: 844 } },
       testDir: defineBddConfig({
         features: "features/*.feature",
         steps: "features/steps/*.ts",

@@ -1,0 +1,74 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a topic shows its name and each of its feeds with its one line 1`] = `
+<div>
+  <!---->
+  <h1
+    class="mx-5 mt-6 mb-5 text-4xl font-extrabold tracking-tight"
+  >
+    Go programming
+  </h1>
+   
+  <ul
+    class="mx-4 list-none overflow-hidden rounded-2xl border border-line bg-white p-0"
+  >
+    <li
+      class="border-b border-line px-4 py-3.5 last:border-b-0"
+    >
+      <b
+        class="block text-base font-semibold"
+      >
+        The Go Blog
+      </b>
+       
+      <span
+        class="mt-1 block text-sm wrap-break-word text-muted"
+      >
+        Official Go team blog
+      </span>
+       
+      <div
+        class="mt-3"
+      >
+        <button
+          aria-label="Subscribe to The Go Blog"
+          class="h-9 rounded-full bg-brand/10 px-4 text-sm font-semibold text-brand"
+          type="button"
+        >
+          Subscribe
+        </button>
+        <!---->
+      </div>
+    </li>
+    <li
+      class="border-b border-line px-4 py-3.5 last:border-b-0"
+    >
+      <b
+        class="block text-base font-semibold"
+      >
+        Dave Cheney
+      </b>
+       
+      <span
+        class="mt-1 block text-sm wrap-break-word text-muted"
+      >
+        Long-running Go writer; clear essays on error handling, API design and the language's habits
+      </span>
+       
+      <div
+        class="mt-3"
+      >
+        <span
+          class="text-sm font-semibold text-muted"
+        >
+          Subscribed
+        </span>
+        <!---->
+      </div>
+    </li>
+    
+  </ul>
+  
+  
+</div>
+`;

@@ -2,7 +2,8 @@
 # tests run against them (`task behavior`, `task e2e`: scripts/checks.sh brings Compose up and down), never against a
 # program the test starts itself. A program keeps its data in a tmpfs, which the program's restart empties:
 # `docker compose restart --timeout 1 <program>` then `docker compose up --wait --no-build --no-recreate <program>`
-# is the empty start each scenario begins from. The app has no hook for tests: it only reads and writes /data.
+# is the empty start each scenario begins from (a test that seeds feeds clears its seed again once the program has
+# started, so every other start is empty). The app has no hook for tests: it only reads and writes /data.
 # One test run alone: `scripts/programs.sh <command>` brings the programs up, runs the command, takes them down.
 # Each program listens on its own port, published on 127.0.0.1 (SITE_PORT and PROGRAM_PORT move them).
 # A program that is killed by SIGTERM at once (every Go program that handles it) restarts in about a second.
@@ -14,6 +15,16 @@ services:
       context: .
       args:
         PROGRAM: ./cmd/feedling
+    # A test starts the program with feeds already held by putting feeds.json in /seed, a volume only this file adds
+    # (the image has no such folder, and a volume survives a restart), and restarting: the entry point copies the .json
+    # files there into the program's empty /data, and stops with the copy's error when one fails. The program only
+    # reads /data. The test empties /seed once the program has started, so the next restart is empty again.
+    entrypoint:
+      - sh
+      - -c
+      - 'set -e; for f in /seed/*.json; do [ -e "$$f" ] && cp "$$f" /data/; done; exec /program "$$@"'
+      - --
+    volumes: ["seed:/seed"]
     command: ["-addr", ":8080"]
     working_dir: /data
     ports: ["127.0.0.1:${PROGRAM_PORT:-4398}:8080"]
@@ -37,4 +48,7 @@ services:
       interval: 250ms
       timeout: 2s
       retries: 40
+
+volumes:
+  seed:
 # The task that makes Feedling read feed sites adds a service here serving a local copy of them (testdata/sites).

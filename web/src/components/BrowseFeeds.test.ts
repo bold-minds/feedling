@@ -60,3 +60,20 @@ test("when Feedling can't be reached, the screen says so and Try again asks agai
   await screen.findByText("Fitness");
   expect(screen.queryByText("Feedling can't be reached.")).toBeNull();
 });
+
+test("each topic is a link to its own address", async () => {
+  answer({
+    topics: [
+      { id: "go-programming", name: "Go programming", feeds: [feed("a")] },
+      { id: "ai-and-agents", name: "AI & agents", feeds: [feed("c")] },
+    ],
+  });
+
+  render(BrowseFeeds);
+
+  const link = await screen.findByRole("link", { name: /^Go programming/ });
+  expect(link.getAttribute("href")).toBe("/browse/go-programming");
+  expect(
+    screen.getByRole("link", { name: /^AI & agents/ }).getAttribute("href"),
+  ).toBe("/browse/ai-and-agents");
+});
