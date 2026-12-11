@@ -22,3 +22,22 @@ func New(saved savedFeeds) *List {
 func (l *List) Feeds() []store.Feed {
 	return l.saved.Feeds()
 }
+
+// Topics returns the topics that come with the app, each feed marked Subscribed when you follow it.
+func (l *List) Topics() []Topic {
+	followed := map[string]bool{}
+	for _, f := range l.saved.Feeds() {
+		followed[f.ID] = true
+	}
+	answer := make([]Topic, 0, len(topics))
+	for _, t := range topics {
+		feeds := make([]TopicFeed, len(t.Feeds))
+		for i, f := range t.Feeds {
+			f.Subscribed = followed[f.ID]
+			feeds[i] = f
+		}
+		t.Feeds = feeds
+		answer = append(answer, t)
+	}
+	return answer
+}

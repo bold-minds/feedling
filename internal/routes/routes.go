@@ -10,19 +10,13 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/cors"
 
 	"github.com/bold-minds/feedling/internal/store"
+	"github.com/bold-minds/feedling/internal/subscriptions"
 )
 
-// feedLister is the one call the routes make to know your feeds.
+// feedLister is what the routes ask to know your feeds and the topics.
 type feedLister interface {
 	Feeds() []store.Feed
-}
-
-// feedAnswer is a feed in an answer to GET /api/feeds.
-type feedAnswer struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Topic       string `json:"topic"`
-	UnreadCount int    `json:"unread_count"`
+	Topics() []subscriptions.Topic
 }
 
 // New returns the app answering each call; only a page from site may read the answers.
@@ -30,6 +24,7 @@ func New(subs feedLister, site string) *fiber.App {
 	app := fiber.New()
 	app.Use(cors.New(cors.Config{AllowOrigins: []string{site}}))
 	app.Get("/api/feeds", listFeeds(subs))
+	app.Get("/api/topics", listTopics(subs))
 	return app
 }
 
@@ -50,5 +45,16 @@ func listFeeds(subs feedLister) fiber.Handler {
 			feeds = append(feeds, feedAnswer{ID: f.ID, Name: f.Name, Topic: f.Topic})
 		}
 		return c.JSON(fiber.Map{"feeds": feeds, "unread_total": 0})
+	}
+}
+
+// listTopics answers GET /api/topics: the topics that come with the app and whether you have each feed.
+func listTopics(subs feedLister) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		topics := subs.Topics()
+		if topics == nil {
+			topics = []subscriptions.Topic{}
+		}
+		return c.JSON(fiber.Map{"topics": topics})
 	}
 }

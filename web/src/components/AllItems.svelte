@@ -25,6 +25,9 @@
     <p class="text-muted">Pick a few feeds to start reading.</p>
     <button
       class="mt-4 h-13 self-stretch rounded-xl bg-brand text-lg font-semibold text-white"
+      onclick={() => {
+        location.assign("/browse");
+      }}
     >
       Browse feeds
     </button>

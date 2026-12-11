@@ -28,6 +28,19 @@ test("with no feeds yet, the first screen welcomes you and has one Browse feeds 
   );
 });
 
+test("tapping Browse feeds goes to the Browse feeds address", async () => {
+  answer({ feeds: [], unread_total: 0 });
+  const assign = vi.fn();
+  vi.stubGlobal("location", { assign });
+  render(AllItems);
+
+  await fireEvent.click(
+    await screen.findByRole("button", { name: "Browse feeds" }),
+  );
+
+  expect(assign).toHaveBeenCalledWith("/browse");
+});
+
 test("with feeds, the first screen shows All items without the welcome", async () => {
   answer({
     feeds: [
