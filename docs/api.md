@@ -1,0 +1,220 @@
+# API: Feedling program
+
+## Rules
+- paths: each path names a thing, never what is done to it; a collection is plural, one of it is the collection's path and its id, `/api/feeds` and `/api/feeds/{id}`, and what belongs to one thing sits under it, `/api/items/{id}/article` (default: the method says what is done, so a path only names what it is done to)
+- methods: GET reads and changes nothing; POST makes a new thing in a collection; PATCH changes part of one thing; PUT replaces one thing whole; DELETE takes one thing away (default: one meaning per method, so each call reads as what it does)
+- answers: 200 with what was read or changed; 201 with what a POST made; 204, with nothing, when a DELETE took it away (default: the status says what happened before the body is read)
+- failures: every failure answers its status with the one error shape below, and the web app shows its message where the call was made (default: one shape, so the web app handles every failure the same way)
+- choosing and ordering items: query parameters on `/api/items`, never a path of their own: `?feed=`, `?starred=`, `?unread=`, `?sort=` (A5, A12, A13, A16)
+- Mark all read and Undo: Mark all read makes a read batch, the items it marked read; Undo deletes that batch, so its items are unread again (A14, A15)
+- feeds you can preview or add: only the topics' feeds, each asked for by its id in the topics, so no other feed can be named (A29, A30, A31)
+- field names: every JSON field, example key, path `{<name>}` and query name is snake_case, as the web app reads them too (default: the owner's standing rule of December 8th, 2026: snake_case for every JSON field, browser-facing APIs included)
+- ids: Feedling makes each id and never changes it; a feed you subscribe to keeps its id from the topics (default: an id that never changes is safe to keep in a web address)
+- versions: none; the web app and the Feedling program are two services on this computer that you update together, and nothing else calls this API (Q1 picked, Q7 picked)
+- cross-origin calls: the site and the program are at two addresses on this computer, so the program answers a browser's call, and the browser's check before a PATCH, PUT or DELETE call, only when it comes from the site's address, and refuses one from any other address (Q8 picked)
+
+## Errors
+- Shape: `{"error": {"code": "not_found", "message": "No feed has the id orbit-notes."}}`
+  - `error` (object, required): what went wrong.
+  - `error.code` (string, required): one of the codes below, for the web app to act on.
+  - `error.message` (string, required): what went wrong, in words the web app can show.
+- `not_found` (404): nothing has the id in the path: no item, feed, topic, topic feed or read batch.
+- `already_subscribed` (409): you have that feed already.
+- `invalid` (422): a value it doesn't take: a field left out or empty, one not among its choices, or a feed id nothing has.
+- `not_saved` (500): Feedling couldn't write your data files, so nothing changed.
+- `site_unreachable` (502): the feed's or the article's site didn't answer, or sent nothing Feedling can read.
+
+## Endpoints
+- `Routes`: your items, read batches, feeds, topics and settings, for the web app.
+  - `GET /api/items?feed=&starred=&unread=&sort=`: the items of one list, All items, one feed or Starred, newest or oldest first (A5, A12, A13, A16).
+    - Request:
+      - `feed` (string, optional): only this feed's items, by its id.
+      - `starred` (boolean, optional): true for only starred items, as Starred shows them.
+      - `unread` (boolean, optional): true for only unread items, as All items and a feed show them.
+      - `sort` (string, optional): newest or oldest; left out, the sort in your settings.
+    - Response (200):
+      - `items` (list, required): the items, in the order asked for.
+      - `items[].id` (string, required): the item's id.
+      - `items[].feed` (string, required): its feed's id.
+      - `items[].feed_name` (string, required): its feed's name, as you named it.
+      - `items[].title` (string, required): its title.
+      - `items[].summary` (string, required): its summary from the feed, which may be empty.
+      - `items[].content` (string, optional): its whole text, when the feed carries it.
+      - `items[].link` (string, required): the article's web address.
+      - `items[].time` (string, required): when the feed published it, in ISO 8601.
+      - `items[].read` (boolean, required): read or not.
+      - `items[].starred` (boolean, required): starred or not.
+    - Fails:
+      - 422 `invalid`: a sort it doesn't know, or a feed id nothing has, as when you just unsubscribed from it; the web app shows All items.
+    - Example request: `{"unread": true, "sort": "newest"}`
+    - Example response: `{"items": [{"id": "i-4102", "feed": "marrow-garden-journal", "feed_name": "Marrow Garden Journal", "title": "Saving bean seed for next spring", "summary": "Leave the best few pods on the plant until they rattle when you shake them.", "link": "https://marrowgarden.example/2026/12/saving-bean-seed", "time": "2026-12-08T05:20:00-08:00", "read": false, "starred": false}, {"id": "i-4097", "feed": "the-slow-rail", "feed_name": "The Slow Rail", "title": "The night train to the coast is back", "summary": "From Friday the sleeper leaves the city at 9:40 pm and pulls in beside the harbor just after seven.", "content": "<p>From Friday the sleeper leaves the city at 9:40 pm and pulls in beside the harbor just after seven, in time for breakfast by the water.</p>", "link": "https://slowrail.example/night-train-to-the-coast", "time": "2026-12-08T04:10:00-08:00", "read": false, "starred": true}]}`
+  - `GET /api/items/{id}`: one item, for an opened item reached by its web address (A9).
+    - Request:
+      - `id` (string, required): the item's id.
+    - Response (200):
+      - `id` (string, required): the item's id.
+      - `feed` (string, required): its feed's id.
+      - `feed_name` (string, required): its feed's name, as you named it.
+      - `title` (string, required): its title.
+      - `summary` (string, required): its summary from the feed, which may be empty.
+      - `content` (string, optional): its whole text, when the feed carries it.
+      - `link` (string, required): the article's web address.
+      - `time` (string, required): when the feed published it, in ISO 8601.
+      - `read` (boolean, required): read or not.
+      - `starred` (boolean, required): starred or not.
+    - Fails:
+      - 404 `not_found`: no item of that id, as it is no longer among the 2,000 kept; the web app shows All items.
+    - Example request: `{"id": "i-4102"}`
+    - Example response: `{"id": "i-4102", "feed": "marrow-garden-journal", "feed_name": "Marrow Garden Journal", "title": "Saving bean seed for next spring", "summary": "Leave the best few pods on the plant until they rattle when you shake them.", "link": "https://marrowgarden.example/2026/12/saving-bean-seed", "time": "2026-12-08T05:20:00-08:00", "read": false, "starred": false}`
+  - `PATCH /api/items/{id}`: marks one item read or unread, starred or not; one never changes the other (A10, A11, A12, A16).
+    - Request:
+      - `id` (string, required): the item's id.
+      - `read` (boolean, optional): true once it scrolls past, or in list view once it is out of view.
+      - `starred` (boolean, optional): true to star it, false to unstar it.
+    - Response (200):
+      - `id` (string, required): the item's id.
+      - `read` (boolean, required): read or not, as it is now.
+      - `starred` (boolean, required): starred or not, as it is now.
+    - Fails:
+      - 404 `not_found`: no item of that id; the mark is dropped and the screen stays as it was.
+      - 422 `invalid`: a read or starred that isn't true or false; nothing changes.
+      - 500 `not_saved`: the mark couldn't be saved; the web app sends it again with the next few.
+    - Example request: `{"id": "i-4097", "starred": true}`
+    - Example response: `{"id": "i-4097", "read": false, "starred": true}`
+  - `GET /api/items/{id}/article`: an item's whole article, for Article in Feedling (A9, A19).
+    - Request:
+      - `id` (string, required): the item's id.
+    - Response (200):
+      - `id` (string, required): the item's id.
+      - `feed_name` (string, required): its feed's name, as you named it.
+      - `title` (string, required): the article's title.
+      - `time` (string, required): when the feed published it, in ISO 8601.
+      - `link` (string, required): the article's web address, for Read in browser.
+      - `content` (string, required): the whole article as HTML, its scripts taken out.
+    - Fails:
+      - 404 `not_found`: no item of that id; Article in Feedling says the item is gone.
+      - 502 `site_unreachable`: the article's site didn't answer, as when you're offline; Article in Feedling says it can't load it here, with Read in browser.
+    - Example request: `{"id": "i-4102"}`
+    - Example response: `{"id": "i-4102", "feed_name": "Marrow Garden Journal", "title": "Saving bean seed for next spring", "time": "2026-12-08T05:20:00-08:00", "link": "https://marrowgarden.example/2026/12/saving-bean-seed", "content": "<p>Leave the best few pods on the plant until they rattle when you shake them. Pick them on a dry afternoon and spread them on a tray indoors for two weeks.</p><p>Store them in a paper envelope, never plastic, somewhere cool and dark.</p>"}`
+  - `POST /api/read-batches`: Mark all read: marks every unread item of All items or of one feed read, as one batch Undo can take back (A14, A15).
+    - Request:
+      - `feed` (string, optional): the feed's id; left out, All items.
+    - Response (201):
+      - `id` (string, required): the batch's id, for Undo.
+      - `items` (list of strings, required): the ids of the items it marked read; the Undo note counts them.
+    - Fails:
+      - 422 `invalid`: a feed id nothing has; nothing is marked, with a short note.
+      - 500 `not_saved`: the marks couldn't be saved; nothing is marked, with a short note.
+    - Example request: `{"feed": "the-slow-rail"}`
+    - Example response: `{"id": "rb-31", "items": ["i-4097", "i-4090", "i-4088"]}`
+  - `DELETE /api/read-batches/{id}`: Undo: the batch's items are unread again (A15).
+    - Request:
+      - `id` (string, required): the batch's id, from Mark all read.
+    - Response (204): none.
+    - Fails:
+      - 404 `not_found`: no batch of that id, as it was undone already or a later Mark all read took its place; the Undo note goes away and nothing changes.
+      - 500 `not_saved`: the items couldn't be saved as unread; the Undo note stays, with a short note.
+    - Example request: `{"id": "rb-31"}`
+    - Example response: none.
+  - `GET /api/feeds`: your feeds, each with its unread count, and All items' unread total, for the menu (A6, A25).
+    - Request: none.
+    - Response (200):
+      - `feeds` (list, required): your feeds, in the menu's order.
+      - `feeds[].id` (string, required): the feed's id, from the topics.
+      - `feeds[].name` (string, required): its name, as you named it.
+      - `feeds[].topic` (string, required): the id of the topic it came from.
+      - `feeds[].unread_count` (integer, required): its unread items.
+      - `unread_total` (integer, required): the unread items in All items.
+    - Fails: none.
+    - Example request: none.
+    - Example response: `{"feeds": [{"id": "marrow-garden-journal", "name": "Marrow Garden Journal", "topic": "gardening", "unread_count": 1}, {"id": "the-slow-rail", "name": "The Slow Rail", "topic": "trains-and-travel", "unread_count": 1}, {"id": "kettle-and-crumb", "name": "Kettle & Crumb", "topic": "baking-and-cooking", "unread_count": 1}, {"id": "orbit-notes", "name": "Orbit Notes", "topic": "sky-and-space", "unread_count": 1}], "unread_total": 4}`
+  - `POST /api/feeds`: subscribes to a feed from a topic, reading it once and keeping its items (A30, A32).
+    - Request:
+      - `feed` (string, required): the feed's id in the topics.
+    - Response (201):
+      - `id` (string, required): the new feed's id, its id in the topics.
+      - `name` (string, required): its name.
+      - `topic` (string, required): the id of the topic it came from.
+      - `unread_count` (integer, required): the items it brought, all unread.
+    - Fails:
+      - 409 `already_subscribed`: you have it already; One topic shows it as Subscribed.
+      - 422 `invalid`: no feed of that id in the topics; nothing is subscribed.
+      - 500 `not_saved`: the feed couldn't be saved; Subscribing says so, and nothing is subscribed.
+      - 502 `site_unreachable`: the feed's site didn't answer or sent no feed; Subscribing says so, and nothing is subscribed.
+    - Example request: `{"feed": "branch-line-weekly"}`
+    - Example response: `{"id": "branch-line-weekly", "name": "Branch Line Weekly", "topic": "trains-and-travel", "unread_count": 12}`
+  - `PATCH /api/feeds/{id}`: renames a feed (A27, A28).
+    - Request:
+      - `id` (string, required): the feed's id.
+      - `name` (string, optional): its new name.
+    - Response (200):
+      - `id` (string, required): the feed's id.
+      - `name` (string, required): its name, as saved.
+    - Fails:
+      - 404 `not_found`: no feed of that id; the name stays as it was, with a short note.
+      - 422 `invalid`: an empty name; the name stays as it was.
+      - 500 `not_saved`: the name couldn't be saved; it stays as it was, with a short note.
+    - Example request: `{"id": "marrow-garden-journal", "name": "Garden journal"}`
+    - Example response: `{"id": "marrow-garden-journal", "name": "Garden journal"}`
+  - `DELETE /api/feeds/{id}`: unsubscribes from a feed (A26).
+    - Request:
+      - `id` (string, required): the feed's id.
+    - Response (204): none.
+    - Fails:
+      - 404 `not_found`: no feed of that id; the menu drops it all the same.
+      - 500 `not_saved`: the change couldn't be saved; the feed stays in the menu, with a short note.
+    - Example request: `{"id": "orbit-notes"}`
+    - Example response: none.
+  - `GET /api/topics`: the topics and their feeds that come with the app, for Browse feeds and One topic (A29, A30).
+    - Request: none.
+    - Response (200):
+      - `topics` (list, required): every topic, in Browse feeds' order.
+      - `topics[].id` (string, required): the topic's id, in One topic's web address.
+      - `topics[].name` (string, required): its name.
+      - `topics[].feeds` (list, required): its feeds.
+      - `topics[].feeds[].id` (string, required): the feed's id, for Preview and Subscribe.
+      - `topics[].feeds[].name` (string, required): its name.
+      - `topics[].feeds[].about` (string, required): one line on what it is.
+      - `topics[].feeds[].subscribed` (boolean, required): whether you have it already.
+    - Fails: none.
+    - Example request: none.
+    - Example response: `{"topics": [{"id": "gardening", "name": "Gardening", "feeds": [{"id": "marrow-garden-journal", "name": "Marrow Garden Journal", "about": "A vegetable plot through the year.", "subscribed": true}]}, {"id": "trains-and-travel", "name": "Trains & travel", "feeds": [{"id": "branch-line-weekly", "name": "Branch Line Weekly", "about": "Small railways, and the lines that are coming back.", "subscribed": false}, {"id": "the-slow-rail", "name": "The Slow Rail", "about": "Unhurried journeys by train, and where to stop.", "subscribed": true}]}]}`
+  - `GET /api/topics/{id}/feeds/{feed_id}/items?limit=3`: Preview: a topic feed's latest items, read from its site now and kept nowhere (A31).
+    - Request:
+      - `id` (string, required): the topic's id.
+      - `feed_id` (string, required): the feed's id in that topic.
+      - `limit` (integer, optional): how many of its latest items, 1 to 10; Preview asks for 3.
+    - Response (200):
+      - `items` (list, required): its latest items, newest first.
+      - `items[].title` (string, required): the item's title.
+      - `items[].time` (string, required): when the feed published it, in ISO 8601.
+      - `items[].link` (string, required): the article's web address.
+    - Fails:
+      - 404 `not_found`: no topic of that id, or no feed of that id in it; nothing is read.
+      - 422 `invalid`: a limit outside 1 to 10; nothing is read.
+      - 502 `site_unreachable`: the feed's site didn't answer or sent no feed; Feed preview says it can't be read now.
+    - Example request: `{"id": "trains-and-travel", "feed_id": "branch-line-weekly", "limit": 3}`
+    - Example response: `{"items": [{"title": "Steam returns to the valley line this weekend", "time": "2026-12-08T06:05:00-08:00", "link": "https://branchline.example/steam-returns-to-the-valley-line"}, {"title": "Restoring a 1950s signal box", "time": "2026-12-07T10:30:00-08:00", "link": "https://branchline.example/restoring-a-signal-box"}, {"title": "Five branch lines worth a winter ride", "time": "2026-12-04T09:00:00-08:00", "link": "https://branchline.example/five-winter-rides"}]}`
+  - `GET /api/settings`: your settings: the view, the sort and where articles open (A8, A13, A19, A37).
+    - Request: none.
+    - Response (200):
+      - `view` (string, required): list or expanded.
+      - `sort` (string, required): newest or oldest.
+      - `open_in` (string, required): where an article opens: feedling or browser.
+    - Fails: none.
+    - Example request: none.
+    - Example response: `{"view": "list", "sort": "newest", "open_in": "feedling"}`
+  - `PUT /api/settings`: saves your settings whole (A8, A13, A19, A37).
+    - Request:
+      - `view` (string, required): list or expanded.
+      - `sort` (string, required): newest or oldest.
+      - `open_in` (string, required): where an article opens: feedling or browser.
+    - Response (200):
+      - `view` (string, required): the view, as saved.
+      - `sort` (string, required): the sort, as saved.
+      - `open_in` (string, required): where an article opens, as saved.
+    - Fails:
+      - 422 `invalid`: a value it doesn't know; the settings stay as they were, with a short note.
+      - 500 `not_saved`: the settings couldn't be saved; they stay as they were, with a short note.
+    - Example request: `{"view": "expanded", "sort": "newest", "open_in": "browser"}`
+    - Example response: `{"view": "expanded", "sort": "newest", "open_in": "browser"}`
