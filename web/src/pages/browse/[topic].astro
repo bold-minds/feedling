@@ -1,0 +1,12 @@
+---
+// The address of one topic, /browse/<topic id>: that topic's feeds (story 01-3). The topic's name is the program's to
+// give, so the page's title stays "Topic".
+import TopicFeeds from "../../components/TopicFeeds.svelte";
+import Base from "../../layouts/Base.astro";
+
+const { topic } = Astro.params as { topic: string };
+---
+
+<Base title="Topic">
+  <TopicFeeds id={topic} client:load />
+</Base>

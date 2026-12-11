@@ -12,34 +12,44 @@ exports[`each topic shows with the number of feeds it has 1`] = `
     class="mx-4 grid list-none grid-cols-2 gap-3 p-0"
   >
     <li
-      class="rounded-2xl border border-line bg-white p-4"
+      class="rounded-2xl border border-line bg-white"
     >
-      <b
-        class="block text-lg font-semibold"
+      <a
+        class="block p-4"
+        href="/browse/go-programming"
       >
-        Go programming
-      </b>
-       
-      <small
-        class="mt-1 block text-muted"
-      >
-        2 feeds
-      </small>
+        <b
+          class="block text-lg font-semibold"
+        >
+          Go programming
+        </b>
+         
+        <small
+          class="mt-1 block text-muted"
+        >
+          2 feeds
+        </small>
+      </a>
     </li>
     <li
-      class="rounded-2xl border border-line bg-white p-4"
+      class="rounded-2xl border border-line bg-white"
     >
-      <b
-        class="block text-lg font-semibold"
+      <a
+        class="block p-4"
+        href="/browse/ai-and-agents"
       >
-        AI & agents
-      </b>
-       
-      <small
-        class="mt-1 block text-muted"
-      >
-        3 feeds
-      </small>
+        <b
+          class="block text-lg font-semibold"
+        >
+          AI & agents
+        </b>
+         
+        <small
+          class="mt-1 block text-muted"
+        >
+          3 feeds
+        </small>
+      </a>
     </li>
     
   </ul>

@@ -19,7 +19,10 @@ start reading." and one Browse feeds button. Tap it and Browse feeds shows the t
 with its number of feeds: Go programming 19, AI & agents 42, Software architecture 50, Startups & SaaS 40, Web
 performance & front-end 44, Homelab & self-hosting 26, Personal finance 43, Motorcycles 33, Drums & music 29, Mind &
 mental health 34, Fitness 26 and Retro gaming & VR 32. The 418 feeds are in `internal/subscriptions/topics.json`.
-Tapping a topic doesn't open it yet. An address the site doesn't know shows the All items screen.
+Tap a topic and it opens at its own address, `/browse/<topic>` (for example `/browse/go-programming`), listing its
+feeds, each with its name, its one line, which wraps instead of being cut off, and a Subscribe button; a feed you
+already follow shows "Subscribed" in place of Subscribe. Subscribe doesn't do anything yet. An address the site doesn't
+know shows the All items screen.
 
 - Milestone 1, Follow feeds and read them: in progress
   ([milestone](https://github.com/bold-minds/feedling/milestone/1)). Its stories: subscribe to a feed, read all
@@ -67,7 +70,7 @@ reads each feed from its site when it starts and every 30 minutes after, and kee
 save never leaves half a file.
 
 At this commit the program reads `feeds.json` from its data folder when it starts (`-data`, the folder it runs in by
-default; none the first time) and answers two calls, `GET /api/feeds`, with your feeds and the unread total, and `GET /api/topics`, with the six
+default; none the first time) and answers two calls, `GET /api/feeds`, with your feeds and the unread total, and `GET /api/topics`, with the twelve
 topics that come with the app, their feeds and whether you have each, to the site's address only (`-site`, http://127.0.0.1:4321 by default). The rest of the calls, reading feeds and the other
 data files come with the rest of Milestone 1.
 
@@ -98,7 +101,10 @@ Each step of `task validate` also runs on its own.
 Unit tests need no program. The behavior and end-to-end tests run against the real programs, which Docker Compose
 starts from `compose.yaml` (each built from its own Dockerfile, the site on 4321 and the Feedling program on 4398,
 its data on a tmpfs); `task behavior` and `task e2e` bring them up and down. Each scenario begins with the Feedling
-program restarted on empty data. To run one test alone, put `scripts/programs.sh` before its command.
+program restarted on empty data. A scenario that needs feeds already followed puts a throwaway `feeds.json` in the
+`/seed` folder of the program's container (a volume `compose.yaml` adds for the tests; the app's image has none) and
+restarts the program, which starts with a copy of it in its data folder (`web/features/program.ts`); the seed is
+emptied again once the program has started. To run one test alone, put `scripts/programs.sh` before its command.
 
 ## Non-goals
 
