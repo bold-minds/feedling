@@ -1,0 +1,14 @@
+{
+  "description": "The Go Blog's address answers with its items as JSON, until the Feed reader reads RSS and Atom",
+  "request": {
+    "method": "GET",
+    "path": "/go.dev/blog/feed.atom"
+  },
+  "response": {
+    "statusCode": 200,
+    "headers": {
+      "Content-Type": ["application/json"]
+    },
+    "body": "[{\"title\":\"Go 1.25 is released\",\"summary\":\"Go 1.25 arrives with a new garbage collector option.\",\"link\":\"https://go.dev/blog/go1.25\",\"time\":\"2026-08-12T09:00:00-07:00\"},{\"title\":\"A new experimental JSON package\",\"summary\":\"An experimental encoding/json/v2 for you to try.\",\"link\":\"https://go.dev/blog/jsonv2-exp\",\"time\":\"2026-07-08T09:00:00-07:00\"},{\"title\":\"Testing time\",\"summary\":\"Testing code that depends on time, without waiting.\",\"link\":\"https://go.dev/blog/testing-time\",\"time\":\"2026-06-18T09:00:00-07:00\"}]"
+  }
+}

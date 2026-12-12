@@ -1,6 +1,7 @@
 package subscriptions_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/bold-minds/feedling/internal/feedreader"
 	"github.com/bold-minds/feedling/internal/store"
 	"github.com/bold-minds/feedling/internal/subscriptions"
 )
@@ -20,19 +22,65 @@ func (m *mockFiles) Feeds() []store.Feed {
 	return feeds
 }
 
+func (m *mockFiles) Items() []store.Item {
+	items, _ := m.Called().Get(0).([]store.Item)
+	return items
+}
+
+func (m *mockFiles) SaveFeeds(feeds []store.Feed) error {
+	return m.Called(feeds).Error(0)
+}
+
+func (m *mockFiles) SaveItems(items []store.Item) error {
+	return m.Called(items).Error(0)
+}
+
+// mockFetcher stands in for the Feed reader.
+type mockFetcher struct{ mock.Mock }
+
+func (m *mockFetcher) Fetch(ctx context.Context, address string) ([]feedreader.Item, error) {
+	args := m.Called(ctx, address)
+	items, _ := args.Get(0).([]feedreader.Item)
+	return items, args.Error(1)
+}
+
 // topicsFor returns the topics when you follow the feeds given.
 func topicsFor(followed ...store.Feed) []subscriptions.Topic {
 	files := &mockFiles{}
 	files.On("Feeds").Return(followed)
-	return subscriptions.New(files).Topics()
+	return subscriptions.New(files, &mockFetcher{}).Topics()
 }
 
-func TestFeedsAreWhatTheFilesHeld(t *testing.T) {
-	held := []store.Feed{{ID: "orbit-notes", Name: "Orbit Notes", Topic: "sky-and-space"}}
-	files := &mockFiles{}
-	files.On("Feeds").Return(held)
-	assert.Equal(t, held, subscriptions.New(files).Feeds())
-	files.AssertExpectations(t)
+func Test_List_Feeds_Succeeds(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		held []store.Feed
+	}{
+		{
+			name: "the feeds the files held",
+			held: []store.Feed{{ID: "orbit-notes", Name: "Orbit Notes", Topic: "sky-and-space"}},
+		},
+		{name: "no feeds yet", held: []store.Feed{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			files := &mockFiles{}
+			files.On("Feeds").Return(tc.held)
+			list := subscriptions.New(files, &mockFetcher{})
+
+			// Act
+			got := list.Feeds()
+
+			// Assert
+			assert.Equal(t, tc.held, got)
+			files.AssertExpectations(t)
+		})
+	}
 }
 
 func TestTopicsComeWithTheAppWithTheirFeedCounts(t *testing.T) {
