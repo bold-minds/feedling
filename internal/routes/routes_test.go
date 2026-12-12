@@ -1,6 +1,7 @@
 package routes_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -30,6 +31,15 @@ func (m *mockFeeds) Feeds() []store.Feed {
 func (m *mockFeeds) Topics() []subscriptions.Topic {
 	topics, _ := m.Called().Get(0).([]subscriptions.Topic)
 	return topics
+}
+
+// aContext matches the context of the call the routes answer: a live one, ended by neither side yet.
+var aContext = mock.MatchedBy(func(ctx context.Context) bool { return ctx != nil && ctx.Err() == nil })
+
+func (m *mockFeeds) AddFeed(ctx context.Context, id string) (store.Feed, int, error) {
+	args := m.Called(ctx, id)
+	feed, _ := args.Get(0).(store.Feed)
+	return feed, args.Int(1), args.Error(2)
 }
 
 // call asks the routes for GET /api/feeds, in memory, with the Origin header (none when empty), when you follow feeds,

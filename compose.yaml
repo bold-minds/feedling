@@ -3,7 +3,8 @@
 # program the test starts itself. A program keeps its data in a tmpfs, which the program's restart empties:
 # `docker compose restart --timeout 1 <program>` then `docker compose up --wait --no-build --no-recreate <program>`
 # is the empty start each scenario begins from (a test that seeds feeds clears its seed again once the program has
-# started, so every other start is empty). The app has no hook for tests: it only reads and writes /data.
+# started, so every other start is empty). The app has no reset hook for tests: it keeps its data in /data, and reads
+# feeds from the feed sites FEED_SITES names (mmock here).
 # One test run alone: `scripts/programs.sh <command>` brings the programs up, runs the command, takes them down.
 # Each program listens on its own port, published on 127.0.0.1 (SITE_PORT and PROGRAM_PORT move them).
 # A program that is killed by SIGTERM at once (every Go program that handles it) restarts in about a second.
@@ -26,6 +27,11 @@ services:
       - --
     volumes: ["seed:/seed"]
     command: ["-addr", ":8080"]
+    # The feed sites the program reads are mmock's, below: the program's -feed-sites setting, given by FEED_SITES.
+    environment:
+      FEED_SITES: http://mocks:8083
+    depends_on:
+      mocks: { condition: service_healthy }
     working_dir: /data
     ports: ["127.0.0.1:${PROGRAM_PORT:-4398}:8080"]
     tmpfs: ["/data:mode=1777"]
@@ -49,6 +55,20 @@ services:
       timeout: 2s
       retries: 40
 
+  # Any service the behavior tests mock is faked by mmock, a widely used mock server, never a server written for the
+  # tests: here the Feed reader, built ahead on a mock until the task that reads RSS and Atom, which then points it at
+  # mmock's saved feed files. Its mocks are files under testdata/mocks/ (a request to match, the response).
+  mocks:
+    image: jordimartin/mmock:v4.3.13@sha256:bdd43fb26679bf2a9f24028c05144ac08cdb2c8d2b1e6c88d91cb07e028ec6bb
+    command: ["-server-ip", "0.0.0.0", "-console-ip", "0.0.0.0", "-server-statistics=false"]
+    volumes: ["./testdata/mocks:/config:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8082/"]
+      interval: 250ms
+      timeout: 1s
+      retries: 40
+      start_period: 30s
+      start_interval: 250ms
+
 volumes:
   seed:
-# The task that makes Feedling read feed sites adds a service here serving a local copy of them (testdata/sites).

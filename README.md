@@ -21,8 +21,9 @@ performance & front-end 44, Homelab & self-hosting 26, Personal finance 43, Moto
 mental health 34, Fitness 26 and Retro gaming & VR 32. The 418 feeds are in `internal/subscriptions/topics.json`.
 Tap a topic and it opens at its own address, `/browse/<topic>` (for example `/browse/go-programming`), listing its
 feeds, each with its name, its one line, which wraps instead of being cut off, and a Subscribe button; a feed you
-already follow shows "Subscribed" in place of Subscribe. Subscribe doesn't do anything yet. An address the site doesn't
-know shows the All items screen.
+already follow shows "Subscribed" in place of Subscribe. Subscribe on the screen doesn't do anything yet, but the
+Feedling program can already subscribe you to a topic's feed when it is called (`POST /api/feeds`, below). An address
+the site doesn't know shows the All items screen.
 
 - Milestone 1, Follow feeds and read them: in progress
   ([milestone](https://github.com/bold-minds/feedling/milestone/1)). Its stories: subscribe to a feed, read all
@@ -69,10 +70,20 @@ reads each feed from its site when it starts and every 30 minutes after, and kee
 `feeds.json`, `items.json` and `settings.json` beside it; each save writes a whole new file, then swaps it in, so a
 save never leaves half a file.
 
-At this commit the program reads `feeds.json` from its data folder when it starts (`-data`, the folder it runs in by
-default; none the first time) and answers two calls, `GET /api/feeds`, with your feeds and the unread total, and `GET /api/topics`, with the twelve
-topics that come with the app, their feeds and whether you have each, to the site's address only (`-site`, http://127.0.0.1:4321 by default). The rest of the calls, reading feeds and the other
-data files come with the rest of Milestone 1.
+At this commit the program reads `feeds.json` and `items.json` from its data folder when it starts (`-data`, the
+folder it runs in by default; none the first time) and answers three calls, to the site's address only (`-site`,
+http://127.0.0.1:4321 by default):
+
+- `GET /api/feeds`: your feeds and the unread total.
+- `GET /api/topics`: the twelve topics that come with the app, their feeds and whether you have each.
+- `POST /api/feeds` with `{"feed": "<a feed's id in the topics>"}`: subscribes you to that feed. It fetches the feed
+  first, then saves the feed in `feeds.json` and its items in `items.json`, and answers 201 with the feed and how many
+  items it brought; 409 when you have it already, and 422 for a feed no topic holds.
+
+Reading RSS and Atom isn't built yet: for now the program asks for a feed's host and path at its feed sites' address
+(`-feed-sites`, or the `FEED_SITES` environment variable) and reads the answer as JSON items. The behavior tests point
+it at a mock server (below); the next task makes it read the real feeds. The rest of the calls and `settings.json`
+come with the rest of Milestone 1.
 
 ## Development
 
@@ -100,7 +111,9 @@ Each step of `task validate` also runs on its own.
 
 Unit tests need no program. The behavior and end-to-end tests run against the real programs, which Docker Compose
 starts from `compose.yaml` (each built from its own Dockerfile, the site on 4321 and the Feedling program on 4398,
-its data on a tmpfs); `task behavior` and `task e2e` bring them up and down. Each scenario begins with the Feedling
+its data on a tmpfs); `task behavior` and `task e2e` bring them up and down. The feed sites the program reads are
+[mmock](https://github.com/jmartin82/mmock), a mock server Compose runs beside it, answering from the files in
+`testdata/mocks/`, so no test reaches the real web. Each scenario begins with the Feedling
 program restarted on empty data. A scenario that needs feeds already followed puts a throwaway `feeds.json` in the
 `/seed` folder of the program's container (a volume `compose.yaml` adds for the tests; the app's image has none) and
 restarts the program, which starts with a copy of it in its data folder (`web/features/program.ts`); the seed is

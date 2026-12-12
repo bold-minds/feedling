@@ -5,6 +5,7 @@ go 1.26.0
 require (
 	github.com/cucumber/godog v0.16.0
 	github.com/gofiber/fiber/v3 v3.7.0
+	github.com/natefinch/atomic v1.0.1
 	github.com/stretchr/testify v1.12.1
 )
 
